@@ -5,7 +5,6 @@ from omegaconf import DictConfig
 from tqdm import tqdm
 
 from src.constants import EVALPATH
-from src.data.indexing import build_ebm_index
 from src.models.copper import CoPPeR
 
 

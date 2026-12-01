@@ -97,12 +97,22 @@ class MLPCombiner(L.LightningModule):
         self.cfg = cfg
         self.shared_dim = shared_dim
         self.flattened_dim = (2 if cfg.use_prob_encoder else 1) * shared_dim
-        self.model = nn.Linear(self.flattened_dim, self.flattened_dim)
+        self.model = nn.Sequential(
+            nn.Linear(self.flattened_dim, self.flattened_dim),
+            nn.GELU(),
+            nn.Linear(self.flattened_dim, self.flattened_dim),
+        )
+        self.readout = nn.Sequential(
+            nn.GELU(),
+            nn.Linear(self.flattened_dim, self.flattened_dim),
+            nn.GELU(),
+            nn.Linear(self.flattened_dim, self.flattened_dim),
+        )
 
     def forward(self, embeddings, log_z=None):
-        agg = torch.zeros(self.flattened_dim, device=self.device)
-        for x in embeddings:
-            agg += self.model(x.reshape(self.flattened_dim))
+        batched = torch.stack([x.reshape(self.flattened_dim) for x in embeddings])
+        agg = self.model(batched).sum(dim=0)
+        agg = self.readout(agg)
 
         if self.cfg.use_prob_encoder:
             mean, var = agg.reshape(2, self.shared_dim)

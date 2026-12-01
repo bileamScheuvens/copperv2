@@ -7,9 +7,7 @@ from src.eval import (
     eval_ebm_nlp,
     eval_probe,
     eval_sysrev,
-    eval_transfer,
     eval_visualisation,
-    eval_time_demo,
 )
 from src.utils.configs import EvalMethods
 
@@ -24,14 +22,10 @@ def eval(cfg: DictConfig):
         return eval_probe(cfg)
     if cfg.eval_method == EvalMethods.DASH:
         return eval_dash(cfg)
-    if cfg.eval_method == EvalMethods.TRANSFER:
-        return eval_transfer(cfg)
     if cfg.eval_method == EvalMethods.SYSREV_SEED:
         return eval_sysrev(cfg, from_seed=True)
     if cfg.eval_method == EvalMethods.SYSREV:
         return eval_sysrev(cfg)
-    if cfg.eval_method == EvalMethods.TIME:
-        return eval_time_demo(cfg)
     raise NotImplementedError
 
 

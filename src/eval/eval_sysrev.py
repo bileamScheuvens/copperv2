@@ -5,8 +5,8 @@ import numpy as np
 import pandas as pd
 from omegaconf import DictConfig
 
-from src.constants import DATAPATH, EXPORTPATH
-from src.data.indexing import eval_index_load
+from src.constants import DATAPATH, EXPORTPATH, QUERY_CLASSES
+from src.data.indexing import load_eval_index
 from src.models.copper import CoPPeR
 
 
@@ -21,9 +21,11 @@ def eval_sysrev(cfg: DictConfig, from_seed=False):
 
     seed_suffix = "seed_" if from_seed else ""
 
-    index, _idx2pmid, pmid2content = eval_index_load(cfg.index_name, cfg.k_shards)
+    index, _idx2pmid, pmid2content = load_eval_index(cfg.index_name)
 
-    model = CoPPeR.load_from_checkpoint(cfg.model.ckpt_path, weights_only=False)
+    model = CoPPeR.load_from_checkpoint(
+        cfg.model.ckpt_path, weights_only=False, load_encoder=True
+    )
     model.eval()
 
     def _extract_from_seed(seed_studies):
@@ -43,22 +45,19 @@ def eval_sysrev(cfg: DictConfig, from_seed=False):
         ### handwritten query from search title ###
         else:
             pico = {}
-            for category in ["Population", "Intervention", "Comparator", "Outcome"]:
+            for category in QUERY_CLASSES:
                 pico[category] = pico_queries[id][category].split("|")
-
-            # handle extractor specific vocab
-            pico["Patient"] = pico["Population"]
-            pico["Control"] = pico["Comparator"]
 
         pico_embed = model.embed_query(pico).numpy()
         _, ranks = index.search(pico_embed, index.ntotal)
 
         rows = []
         for study in included_studies:
-            if study not in pmid2content:
+            # TODO treat dtypes cleaner
+            if int(study) not in pmid2content:
                 rows.append({"sysrev_id": id, "pmid": study, "rank": -1})
                 continue
-            rank = np.where(ranks == pmid2content[study][0])[1]
+            rank = np.where(ranks == pmid2content[int(study)][0])[1]
             rows.append({"sysrev_id": id, "pmid": study, "rank": rank.item()})
         return rows
 

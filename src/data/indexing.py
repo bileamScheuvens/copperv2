@@ -1,30 +1,18 @@
-from src.utils.configs import TextEmbedder
-import math
 import os
-from collections import defaultdict, Counter
-
-from time import perf_counter
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import faiss
+import numpy as np
 import polars as pl
+import torch
 from tqdm import tqdm
 
-from src.constants import INDEXPATH, QUERY_CLASSES, SHARDPATH
-from src.data.load_data import load_extractions, load_negatives
+from src.constants import INDEXPATH, QUERY_CLASSES
+from src.data.load_data import load_doc_store, load_extractions
 from src.models.copper import CoPPeR
-
-import numpy as np
-import faiss
-from time import perf_counter
-from collections import defaultdict
+from src.utils.configs import TextEmbedder
 
 search_mode = "batch"
-
-
-def _shard_path(index_name, shard_i):
-    os.makedirs(SHARDPATH, exist_ok=True)
-    return SHARDPATH / f"{index_name}_shard_{shard_i}.faiss"
 
 
 def _index_path(index_name):
@@ -32,48 +20,32 @@ def _index_path(index_name):
     return INDEXPATH / "eval" / f"{index_name}.faiss"
 
 
-def eval_index_shard(model: CoPPeR, index_name, shard_i, k_shards):
+def build_eval_index(model: CoPPeR, index_name, batch_size=256):
     """Build shard <shard_i> from pubmed. Blockwise and atomic operation."""
-    data_iter, n_documents = pubmed_iter()
-    BLOCKSIZE = math.ceil(n_documents / k_shards)
-    shard_start = shard_i * BLOCKSIZE
+    abstr_embeds, _ = load_doc_store(model.cfg.text_encoder.model_id)
+    n_documents = abstr_embeds.ntotal
 
-    index_shard = faiss.IndexFlatIP(model.cfg.paper_embedder.shared_dim)
-    for i, (pmid, title, abstract) in tqdm(
-        enumerate(data_iter), desc=f"Building shard {shard_i}.", total=n_documents
+    index = faiss.IndexFlatIP(model.cfg.shared_dim)
+    for batch_idx in tqdm(
+        np.split(
+            np.arange(n_documents), np.arange(batch_size, n_documents, batch_size)
+        ),
+        desc="building eval index...",
     ):
-        # check if inside shard boundaries
-        if not shard_start <= i < shard_start + BLOCKSIZE:
-            continue
-        index_shard.add(model.embed_paper(title, abstract).numpy())
-    faiss.write_index(index_shard, str(_shard_path(index_name, shard_i)))
+        batch = torch.from_numpy(abstr_embeds.reconstruct_batch(batch_idx))
+        index.add(model.embed_doc(batch.to(model.device)))
+    faiss.write_index(index, str(_index_path(index_name)))
 
 
-def eval_index_load(index_name, k_shards, clear=False):
-    """Merge all shards into one index."""
-    data_iter, n_documents = pubmed_iter()
-    full_path = str(_index_path(index_name))
-
-    # load if merged version exists
-    if os.path.exists(full_path) and not clear:
-        index = faiss.read_index(str(full_path))
-    else:
-        # otherwise load first shard and merge others
-        index = faiss.read_index(str(_shard_path(index_name, 0)))
-
-        for shard_i in range(1, k_shards):
-            index_shard = faiss.read_index(str(_shard_path(index_name, shard_i)))
-            index.merge_from(index_shard)
-        # write to disk
-        faiss.write_index(index, full_path)
-
-    # metadata for reverse mapping
-    idx_to_pmid = {}
-    pmid_to_content = {}
-    for i, (pmid, title, abstract) in enumerate(data_iter):
-        idx_to_pmid[i] = pmid
-        pmid_to_content[pmid] = (i, title, abstract)
-    return index, idx_to_pmid, pmid_to_content
+def load_eval_index(index_name):
+    index = faiss.read_index(str(_index_path(index_name)))
+    df = load_extractions().select("pmid", "title", "abstract")
+    idx2pmid = {}
+    pmid2content = {}
+    for i, (pmid, title, abstract) in enumerate(df.iter_rows()):
+        idx2pmid[i] = pmid
+        pmid2content[pmid] = (i, title, abstract)
+    return index, idx2pmid, pmid2content
 
 
 class PICOIndex:

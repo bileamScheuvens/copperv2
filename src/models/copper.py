@@ -2,6 +2,7 @@ import lightning as L
 import torch
 from transformers import AutoTokenizer
 
+from src.constants import QUERY_CLASSES
 from src.losses import get_fitting_criterion
 from src.metrics import mean_l2, mean_sim
 from src.metrics.plots import plot_means
@@ -61,20 +62,29 @@ class CoPPeR(L.LightningModule):
     def join_text(self, title, abstract):
         return f"{title}\n\n{abstract}"
 
-    # TODO
-    # @torch.no_grad
-    # def embed_query(self, query):
-    #     pico_individual, labels = self.pico_extractor.encode_pico(pico)
-    #     pico_projected = self.pico_projector(pico_individual)
-    #     means = self.pico_combiner(pico_projected, labels)["mean"]
-    #
-    #     breakpoint()  # double check dims
-    #     return means.unsqueeze(0).cpu()
-    #
-    # @torch.no_grad()
-    # def embed_paper(self, title, abstract):
-    #     doc_embed = self.doc_encoder(self.join_text(title, abstract))
-    #     return doc_embed.cpu()  # TODO should this be cpu?
+    @torch.no_grad
+    def embed_query(self, query):
+        """Embed query of shape {'population': [...], ...}"""
+
+        texts = []
+        labels = []
+        for pico_cat in QUERY_CLASSES:
+            texts += [f"{pico_cat}: {el}" for el in query[pico_cat]]
+            labels += [QUERY_CLASSES[pico_cat]] * len(query[pico_cat])
+
+        labels = torch.tensor(labels).unsqueeze(0)
+        embeds = self.query_encoder(texts).unsqueeze(0)  # [1, n_elements, (2), D]
+        means = self.pico_combiner(embeds, labels)["mean"]  # [1, D]
+        return means.cpu()
+
+    @torch.no_grad()
+    def embed_doc(self, initial_embed):
+        return self.doc_encoder(initial_embed).cpu()
+
+    @torch.no_grad()
+    def embed_doc_text(self, title, abstract):
+        initial_embed = self.text_encoder(self.join_text(title, abstract))
+        return self.embed_doc(initial_embed)
 
     def forward(self, docs, queries, query_classes):
         """Shapes: (B, shared_dim) | (B, max_elements, shared_dim) | (B, max_elements, 1)"""
@@ -88,6 +98,7 @@ class CoPPeR(L.LightningModule):
         else:
             preds["doc_means"] = self.doc_encoder(docs)  # [B, shared_dim]
 
+        # TODO apply pico dropout
         queries = self.query_encoder(queries)  # [B, (2), shared_dim]
         queries_composed = self.pico_combiner(
             queries, query_classes

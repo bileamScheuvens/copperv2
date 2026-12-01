@@ -9,7 +9,6 @@ from omegaconf import DictConfig
 from tqdm import tqdm
 
 from src.constants import EXPORTPATH
-from src.data.scidocdata import SciDocDataset
 from src.metrics.plots import plot_means_dash
 from src.models.copper import CoPPeR
 

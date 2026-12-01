@@ -1,3 +1,0 @@
-[submodule "src/submodules/scirepeval"]
-	path = src/submodules/scirepeval
-	url = git@github.com:allenai/scirepeval.git

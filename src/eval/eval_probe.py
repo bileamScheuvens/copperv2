@@ -1,27 +1,28 @@
-from src.constants import EXPORTPATH
 import gradio as gr
 import pandas as pd
 from omegaconf import DictConfig
 
-from src.data.indexing import eval_index_load
+from src.constants import EXPORTPATH
+from src.data.indexing import load_eval_index
 from src.models.copper import CoPPeR
 
 
 def eval_probe(cfg: DictConfig):
     model = CoPPeR.load_from_checkpoint(
-        cfg.model.ckpt_path, weights_only=False, strict=False
+        cfg.model.ckpt_path,
+        weights_only=False,
+        strict=False,
+        load_encoder=True,
     )
     model.eval()
-    index, idx2pmid, pmid2content = eval_index_load(
-        index_name=cfg.index_name, k_shards=cfg.k_shards, clear=False
-    )
+    index, idx2pmid, pmid2content = load_eval_index(index_name=cfg.index_name)
 
     def _predict(Population, Intervention, Comparator, Outcome, k=15) -> pd.DataFrame:
         pico = {
-            "Patient": Population.split("|"),
-            "Intervention": Intervention.split("|"),
-            "Control": Comparator.split("|"),
-            "Outcome": Outcome.split("|"),
+            "population": Population.split("|"),
+            "intervention": Intervention.split("|"),
+            "comparator": Comparator.split("|"),
+            "outcome": Outcome.split("|"),
         }
         pico_embed = model.embed_query(pico).numpy()
         sim_scores, ranks = index.search(pico_embed, k)
@@ -34,8 +35,10 @@ def eval_probe(cfg: DictConfig):
             res.append((sim.round(3), pmid, title, abstract))
         return pd.DataFrame(
             data=res,
-            columns=["Similarity", "PMID", "Title", "Abstract"],  # ty:ignore[invalid-argument-type]
+            columns=["Similarity", "PMID", "Title", "Abstract"],
         )
+
+    _predict("children with acute respiratory infection", "", "", "")
 
     def _save(df):
         df.to_csv(EXPORTPATH / "demo.csv", index=False)

@@ -14,7 +14,7 @@
       pkgs = import nixpkgs {
         system = system;
         config.allowUnfree = true;
-        # config.allowBroken = true;
+        config.allowBroken = true;
         config.cudaSupport = true;
       };
       python = pkgs.python313.override {
@@ -48,6 +48,7 @@
               lightning
               matplotlib
               # networkx
+              # gradio
               nltk
               omegaconf
               # onnxruntime
@@ -67,30 +68,30 @@
               umap-learn
               wandb
 
-              (buildPythonPackage rec {
-                pname = "pytrec-eval";
-                version = "0.5";
-                format = "setuptools";
-                __structuredAttrs = true;
-
-                src = fetchFromGitHub {
-                  owner = "cvangysel";
-                  repo = "pytrec_eval";
-                  tag = version;
-                  hash = "sha256-t76D3C5QMJgQMhAg8TGxdtjwaLQhlB8SufAdM3pAZg4=";
-                  fetchSubmodules = true;
-                };
-
-                build-system = [
-                  setuptools
-                ];
-
-                dependencies = [
-                  numpy
-                  scipy
-                ];
-                NIX_CFLAGS_COMPILE = "-std=gnu17 -Wno-error=implicit-function-declaration -Wno-error=implicit-int -Wno-error=incompatible-pointer-types";
-              })
+              # (buildPythonPackage rec {
+              #   pname = "pytrec-eval";
+              #   version = "0.5";
+              #   format = "setuptools";
+              #   __structuredAttrs = true;
+              #
+              #   src = fetchFromGitHub {
+              #     owner = "cvangysel";
+              #     repo = "pytrec_eval";
+              #     tag = version;
+              #     hash = "sha256-t76D3C5QMJgQMhAg8TGxdtjwaLQhlB8SufAdM3pAZg4=";
+              #     fetchSubmodules = true;
+              #   };
+              #
+              #   build-system = [
+              #     setuptools
+              #   ];
+              #
+              #   dependencies = [
+              #     numpy
+              #     scipy
+              #   ];
+              #   NIX_CFLAGS_COMPILE = "-std=gnu17 -Wno-error=implicit-function-declaration -Wno-error=implicit-int -Wno-error=incompatible-pointer-types";
+              # })
 
             ]
           ))
@@ -120,7 +121,7 @@
               pkgs.cudatoolkit
             ]
           }:$LIBRARY_PATH
-          export LD_PRELOAD=${pkgs.cudaPackages.cuda_nvrtc.lib}/lib/libnvrtc.so.12:$LD_PRELOAD
+          export LD_PRELOAD=${pkgs.cudaPackages.cuda_nvrtc.lib}/lib/libnvrtc.so.13:$LD_PRELOAD
         '';
       };
     };

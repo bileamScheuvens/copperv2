@@ -8,7 +8,9 @@ import plotly.graph_objects as go
 
 
 def plot_means(pico_means, paper_means, paper_titles) -> go.Figure:
-    reducer = umap.UMAP(n_components=2)
+    reducer = umap.UMAP(
+        n_components=2, n_neighbors=25, metric="cosine", compatibility_layout=False
+    )
     coords = reducer.fit_transform(torch.cat([pico_means, paper_means]).cpu().numpy())
     num = len(pico_means)
     fig = go.Figure()
@@ -32,9 +34,9 @@ def plot_means(pico_means, paper_means, paper_titles) -> go.Figure:
 def plot_means_subsets(
     query_means: dict, paper_means: torch.Tensor, paper_titles, seed=161
 ) -> go.Figure:
-    reducer = umap.UMAP(n_components=2, random_state=seed).fit(
-        torch.cat([query_means["PICO"], paper_means]).cpu().numpy()
-    )
+    reducer = umap.UMAP(
+        n_components=2, n_neighbors=25, random_state=seed, metric="cosine"
+    ).fit(torch.cat([query_means["PICO"], paper_means]).cpu().numpy())
     num = len(paper_titles)
     fig = go.Figure()
 

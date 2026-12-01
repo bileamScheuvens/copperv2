@@ -1,0 +1,12 @@
+experiments/*
+!experiments/.gitkeep
+wandb/
+!conf/wandb/
+outputs/
+*.ckpt
+.index/
+!.index/.gitkeep
+.gradio/
+multirun/
+transfer_*.json
+exports/*

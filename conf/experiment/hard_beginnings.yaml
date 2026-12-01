@@ -1,0 +1,5 @@
+# @package _global_
+index_name: hard_beginnings
+
+model:
+  ckpt_path: checkpoints/hard_beginnings.ckpt
