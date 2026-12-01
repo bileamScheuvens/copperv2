@@ -20,6 +20,14 @@
       python = pkgs.python313.override {
         packageOverrides = new: old: {
           umap-learn = old.umap-learn.overridePythonAttrs (oldAttrs: {
+            version = "0.6.0";
+            src = pkgs.fetchFromGitHub {
+              owner = "lmcinnes";
+              repo = "umap";
+              tag = "release-0.6.0";
+              hash = "sha256-aHAMXVCx6cqg9z43KHnAeAXMoVWMTv7uyScxDGVKois=";
+            };
+
             doCheck = false;
           });
           biopython = old.biopython.overridePythonAttrs (oldAttrs: {

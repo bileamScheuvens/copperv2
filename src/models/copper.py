@@ -87,7 +87,7 @@ class CoPPeR(L.LightningModule):
         return self.embed_doc(initial_embed)
 
     def forward(self, docs, queries, query_classes):
-        """Shapes: (B, shared_dim) | (B, max_elements, shared_dim) | (B, max_elements, 1)"""
+        """Shapes: (B, shared_dim) | (B, max_elements, shared_dim) | (B, max_elements)"""
 
         preds = {}
         if self.cfg.doc_encoder.is_prob:
@@ -98,13 +98,25 @@ class CoPPeR(L.LightningModule):
         else:
             preds["doc_means"] = self.doc_encoder(docs)  # [B, shared_dim]
 
-        # TODO apply pico dropout
-        queries = self.query_encoder(queries)  # [B, (2), shared_dim]
-        queries_composed = self.pico_combiner(
-            queries, query_classes
-        )  # TODO handle batching in compositor
+        # apply pico dropout during training
+        if self.training:
+            drop_mask = (
+                torch.rand(query_classes.shape, device=self.device)
+                > self.cfg.pico_dropout
+            )
+            query_classes[drop_mask] = -1
+            # is_dropped = torch.rand(4, device=self.device) < self.cfg.pico_dropout
+            # drop_mask = is_dropped[query_classes]
+            # query_classes[drop_mask] = -1
+
+        queries = self.query_encoder(queries)  # [B, max_elements, (2), shared_dim]
+        queries_composed = self.pico_combiner(queries, query_classes)
 
         preds["query_means"] = queries_composed["mean"]
+        # remove doc embeddings without valid query
+        valid_mask = queries_composed["valid"]
+        preds["doc_means"] = preds["doc_means"][valid_mask]
+
         if self.cfg.query_encoder.is_prob:
             preds["query_logvars"] = queries_composed["logvar"]
             preds["query_zs"] = queries_composed["log_z"]
@@ -119,6 +131,7 @@ class CoPPeR(L.LightningModule):
         query_zs=None,
         prefix="train",
     ):
+
         # TODO bidirectional retrieval loss
         retrieval_loss, recall = self.retrieval_loss.forward(
             query=query_means,
