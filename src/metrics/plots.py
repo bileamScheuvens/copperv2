@@ -5,6 +5,13 @@ from sklearn.preprocessing import MinMaxScaler
 import plotly.colors as pc
 import umap
 import plotly.graph_objects as go
+import plotly.express as px
+
+
+def plot_ecdf(ranks, log=False):
+    fig = px.ecdf(x=ranks, log_x=log)
+    fig.update_layout(xaxis_title="Rank", yaxis_title="Fraction of hits up to")
+    return fig
 
 
 def plot_means(pico_means, paper_means, paper_titles) -> go.Figure:

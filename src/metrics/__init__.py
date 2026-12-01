@@ -1,5 +1,6 @@
 import torch
 import torch.nn.functional as F
+from .sysrev_metrics import compute_sysrev_metrics
 
 
 def mean_l2(paper_means, pico_means):

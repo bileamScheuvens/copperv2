@@ -4,8 +4,8 @@ from transformers import AutoTokenizer
 
 from src.constants import QUERY_CLASSES
 from src.losses import get_fitting_criterion
-from src.metrics import mean_l2, mean_sim
-from src.metrics.plots import plot_means
+from src.metrics import compute_sysrev_metrics, mean_l2, mean_sim
+from src.metrics.plots import plot_ecdf, plot_means
 from src.models.combiners import Combiner
 from src.models.encoders import EncoderHead
 from src.models.text_embedders import SentenceTransformerModel
@@ -65,7 +65,11 @@ class CoPPeR(L.LightningModule):
     @torch.no_grad
     def embed_query(self, query):
         """Embed query of shape {'population': [...], ...}"""
-
+        if not isinstance(self.text_encoder, SentenceTransformerModel):
+            self.text_encoder = SentenceTransformerModel(
+                self.cfg.text_encoder.model_id
+            ).to(self.device)
+            self.query_encoder.frozen_encoder = self.text_encoder
         texts = []
         labels = []
         for pico_cat in QUERY_CLASSES:
@@ -199,5 +203,8 @@ class CoPPeR(L.LightningModule):
             torch.cat(self.umap_buffer["doc_means"]),
             paper_titles=self.umap_buffer["titles"],
         )
-        # fig_img = Image.open(io.BytesIO(fig.to_image(format="png")))
         self.logger.experiment.log({"mean_umap": fig})  # ty:ignore[unresolved-attribute]
+
+        MAP, MRR, ranks = compute_sysrev_metrics(self)
+        self.logger.experiment.log({"ecdf": plot_ecdf(ranks)})  # ty: ignore[unresolved-attribute]
+        self.log_dict({"MAP": MAP, "MRR": MRR})

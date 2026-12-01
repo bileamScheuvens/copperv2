@@ -9,7 +9,6 @@ from tqdm import tqdm
 
 from src.constants import INDEXPATH, QUERY_CLASSES
 from src.data.load_data import load_doc_store, load_extractions
-from src.models.copper import CoPPeR
 from src.utils.configs import TextEmbedder
 
 search_mode = "batch"
@@ -20,7 +19,7 @@ def _index_path(index_name):
     return INDEXPATH / "eval" / f"{index_name}.faiss"
 
 
-def build_eval_index(model: CoPPeR, index_name, batch_size=256):
+def build_eval_index(model, index_name, batch_size=256):
     """Build shard <shard_i> from pubmed. Blockwise and atomic operation."""
     abstr_embeds, _ = load_doc_store(model.cfg.text_encoder.model_id)
     n_documents = abstr_embeds.ntotal
@@ -112,44 +111,6 @@ class PICOIndex:
         # return top candidates docs
         sorted_candidates = sorted(candidates.items(), key=lambda x: x[1], reverse=True)
         return list(dict(sorted_candidates[: self.n_candidates]).keys())
-
-
-# class CachedPICOIndex(PICOIndex):
-#     def __init__(
-#         self,
-#         pico_store,
-#         pico_lookup,
-#         n_candidates=25,
-#         n_subcandidates=25,
-#     ):
-#         self.pico_store = pico_store
-#         self.pico_lookup = pico_lookup
-#         self.n_candidates = n_candidates
-#         self.n_subcandidates = n_subcandidates
-#         self.index_path = INDEXPATH / "hard_negatives.json"
-#         self.cache_all()
-#
-#     def cache_all(self):
-#         if self.index_path.exists():
-#             self.cached_candidates = load_negatives()
-#             return
-#
-#         super().__init__(
-#             self.pico_store, self.pico_lookup, self.n_candidates, self.n_subcandidates
-#         )
-#
-#         negative_rows = []
-#         for pmid in tqdm(self.raw_data["pmid"], desc="Caching hard negatives..."):
-#             negative_rows.append(super().get_similar_doc(pmid))
-#
-#         self.cached_candidates = self.raw_data.select("pmid").with_columns(
-#             pl.Series("negatives", negative_rows)
-#         )
-#         self.cached_candidates.write_parquet(self.index_path)
-#
-#     def get_similar_doc(self, anchor_pmid):
-#         breakpoint()
-#         pass
 
 
 class SimplePICOIndex(PICOIndex):
