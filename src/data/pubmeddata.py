@@ -67,6 +67,7 @@ class PubMedDatamodule(L.LightningDataModule):
         )
 
     def collate(self, rows):
+        pmids = []
         doc_idx = []
         queries = []
         classes = []
@@ -82,6 +83,8 @@ class PubMedDatamodule(L.LightningDataModule):
                     r_classes.append(c_int)
             if len(r_queries) == 0:
                 continue
+
+            pmids.append(row["pmid"])
             doc_idx.append(self.doc_lookup[row["pmid"]])
             queries.append(torch.stack(r_queries))
             classes.append(torch.tensor(r_classes))
@@ -89,5 +92,5 @@ class PubMedDatamodule(L.LightningDataModule):
         docs = self.doc_store.reconstruct_batch(doc_idx)
         queries = pad_sequence(queries, batch_first=True)
         classes = pad_sequence(classes, batch_first=True, padding_value=-1)
-        # shapes: [B, D], [B, N, D], [B,N]
-        return torch.from_numpy(docs), queries, classes
+        # shapes: [B], [B, D], [B, N, D], [B,N]
+        return torch.tensor(pmids), torch.from_numpy(docs), queries, classes

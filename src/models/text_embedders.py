@@ -69,8 +69,13 @@ class SentenceTransformerModel(L.LightningModule):
     @torch.no_grad
     def forward(self, text):
         return (
-            self.model.encode(text, show_progress_bar=False, convert_to_tensor=True)
-            .clone()
+            self.model.encode(
+                text,
+                normalize_embeddings=True,
+                show_progress_bar=False,
+                convert_to_tensor=True,
+            )
+            # .clone()
             .to(self.device)
         )
 

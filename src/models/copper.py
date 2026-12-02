@@ -15,15 +15,12 @@ from src.utils.configs import CoPPeRConfig
 class CoPPeR(L.LightningModule):
     """COmpositional Probabilistic Pretraining for systEmatic Reviews"""
 
-    def __init__(self, cfg=CoPPeRConfig, load_encoder=True):
+    def __init__(self, cfg=CoPPeRConfig):
         super().__init__()
         self.cfg = cfg
         self.strict_loading = False
 
-        if load_encoder:
-            self.text_encoder = SentenceTransformerModel(cfg.text_encoder.model_id)
-        else:
-            self.text_encoder = lambda x: x
+        self.text_encoder = SentenceTransformerModel(cfg.text_encoder.model_id)
 
         self.tokenizer = AutoTokenizer.from_pretrained(cfg.text_encoder.model_id.value)
 
@@ -32,7 +29,6 @@ class CoPPeR(L.LightningModule):
             cfg.query_encoder,
             embed_dim=cfg.text_encoder.embed_dim,
             shared_dim=cfg.shared_dim,
-            frozen_encoder=self.text_encoder,
         )
         self.pico_combiner = Combiner(
             cfg.combiner,
@@ -45,7 +41,6 @@ class CoPPeR(L.LightningModule):
             cfg.doc_encoder,
             embed_dim=cfg.text_encoder.embed_dim,
             shared_dim=cfg.shared_dim,
-            frozen_encoder=self.text_encoder,
         )
 
         # get appropriate criterion depending on if embeddings are probabilistic
@@ -56,6 +51,14 @@ class CoPPeR(L.LightningModule):
         )
         self.save_hyperparameters()
 
+    def on_save_checkpoint(self, checkpoint):
+        # strip encoder from checkpoint
+        checkpoint["state_dict"] = {
+            k: v
+            for k, v in checkpoint["state_dict"].items()
+            if not k.startswith("text_encoder")
+        }
+
     def configure_optimizers(self):
         return torch.optim.AdamW(self.parameters(), lr=self.cfg.lr)
 
@@ -65,11 +68,6 @@ class CoPPeR(L.LightningModule):
     @torch.no_grad
     def embed_query(self, query):
         """Embed query of shape {'population': [...], ...}"""
-        if not isinstance(self.text_encoder, SentenceTransformerModel):
-            self.text_encoder = SentenceTransformerModel(
-                self.cfg.text_encoder.model_id
-            ).to(self.device)
-            self.query_encoder.frozen_encoder = self.text_encoder
         texts = []
         labels = []
         for pico_cat in QUERY_CLASSES:
@@ -77,7 +75,9 @@ class CoPPeR(L.LightningModule):
             labels += [QUERY_CLASSES[pico_cat]] * len(query[pico_cat])
 
         labels = torch.tensor(labels).unsqueeze(0)
-        embeds = self.query_encoder(texts).unsqueeze(0)  # [1, n_elements, (2), D]
+        initial_embeds = self.text_encoder(texts)
+        # [1, n_elements, (2), D]
+        embeds = self.query_encoder(initial_embeds).unsqueeze(0)
         means = self.pico_combiner(embeds, labels)["mean"]  # [1, D]
         return means.cpu()
 
@@ -109,9 +109,6 @@ class CoPPeR(L.LightningModule):
                 > self.cfg.pico_dropout
             )
             query_classes[drop_mask] = -1
-            # is_dropped = torch.rand(4, device=self.device) < self.cfg.pico_dropout
-            # drop_mask = is_dropped[query_classes]
-            # query_classes[drop_mask] = -1
 
         queries = self.query_encoder(queries)  # [B, max_elements, (2), shared_dim]
         queries_composed = self.pico_combiner(queries, query_classes)
@@ -165,7 +162,8 @@ class CoPPeR(L.LightningModule):
         return metrics
 
     def training_step(self, batch, batch_idx):  # TODO manage batch routing
-        metrics = self._compute_loss(**self(*batch))
+        pmids, docs, queries, query_classes = batch
+        metrics = self._compute_loss(**self(docs, queries, query_classes))
         self.log_dict(metrics, batch_size=len(batch[0]))
         return metrics["train/loss"]
 
@@ -175,7 +173,8 @@ class CoPPeR(L.LightningModule):
 
     def validation_step(self, batch, batch_idx):
         self.val_batch_count += 1
-        preds = self(*batch)
+        pmids, docs, queries, query_classes = batch
+        preds = self(docs, queries, query_classes)
         metrics = self._compute_loss(
             **preds,
             prefix="val",
@@ -190,16 +189,17 @@ class CoPPeR(L.LightningModule):
         metrics["val/mean_l2_incorrect"] = mean_l2_incorrect
         metrics["val/mean_sim_correct"] = mean_sim_correct
         metrics["val/mean_sim_incorrect"] = mean_sim_incorrect
-        self.log_dict(metrics, batch_size=len(batch[0]))
+        self.log_dict(metrics, batch_size=len(pmids))
         if self.val_batch_count < 3:
             self.umap_buffer["query_means"].append(preds["query_means"])
             self.umap_buffer["doc_means"].append(preds["doc_means"])
-            self.umap_buffer["titles"].extend(batch[0])
+            self.umap_buffer["titles"].extend(pmids)
         return metrics["val/loss"]
 
     def on_validation_end(self):
         fig = plot_means(
-            torch.cat(self.umap_buffer["query_means"]),
+            # TODO ugly but works for now
+            torch.cat(self.umap_buffer["query_means"]).nan_to_num(0),
             torch.cat(self.umap_buffer["doc_means"]),
             paper_titles=self.umap_buffer["titles"],
         )
@@ -207,4 +207,4 @@ class CoPPeR(L.LightningModule):
 
         MAP, MRR, ranks = compute_sysrev_metrics(self)
         self.logger.experiment.log({"ecdf": plot_ecdf(ranks)})  # ty: ignore[unresolved-attribute]
-        self.log_dict({"MAP": MAP, "MRR": MRR})
+        self.logger.experiment.log({"MAP": MAP, "MRR": MRR})  # ty: ignore[unresolved-attribute]

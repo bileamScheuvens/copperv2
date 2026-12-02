@@ -12,7 +12,6 @@ def eval_probe(cfg: DictConfig):
         cfg.model.ckpt_path,
         weights_only=False,
         strict=False,
-        load_encoder=True,
     )
     model.eval()
     index, idx2pmid, pmid2content = load_eval_index(index_name=cfg.index_name)

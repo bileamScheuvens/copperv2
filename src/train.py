@@ -30,7 +30,7 @@ def train_copper(cfg: ExperimentConfig):
         resume="allow",
     )
 
-    model = CoPPeR(cfg.model, load_encoder=False)
+    model = CoPPeR(cfg.model)
     datamodule = PubMedDatamodule(cfg.data)
     trainer = L.Trainer(
         **as_dict(cfg.trainer),
@@ -39,7 +39,7 @@ def train_copper(cfg: ExperimentConfig):
         callbacks=[
             ModelCheckpoint(
                 dirpath=EXPERIMENT_DIR / "checkpoints",
-                every_n_train_steps=50,
+                every_n_train_steps=250,
                 save_on_exception=True,
             ),
             # EarlyStopping("val/loss", patience=patience),

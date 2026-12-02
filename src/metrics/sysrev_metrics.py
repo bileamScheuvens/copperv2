@@ -1,3 +1,4 @@
+from src.models.text_embedders import SentenceTransformerModel
 import json
 
 import numpy as np

@@ -23,9 +23,7 @@ def eval_sysrev(cfg: DictConfig, from_seed=False):
 
     index, _idx2pmid, pmid2content = load_eval_index(cfg.index_name)
 
-    model = CoPPeR.load_from_checkpoint(
-        cfg.model.ckpt_path, weights_only=False, load_encoder=True
-    )
+    model = CoPPeR.load_from_checkpoint(cfg.model.ckpt_path, weights_only=False)
     model.eval()
 
     def _extract_from_seed(seed_studies):

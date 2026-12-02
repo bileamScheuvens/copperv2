@@ -10,7 +10,6 @@ class EncoderHead(L.LightningModule):
         cfg: EncoderHeadConfig,
         embed_dim: int,
         shared_dim: int,
-        frozen_encoder,
         *args,
         **kwargs,
     ):
@@ -18,7 +17,6 @@ class EncoderHead(L.LightningModule):
         self.cfg = cfg
         self.shared_dim = shared_dim
         self.head = self.init_head(embed_dim)
-        self.frozen_encoder = frozen_encoder
 
     def init_head(self, in_dim):
         if self.cfg.is_prob:
@@ -40,4 +38,4 @@ class EncoderHead(L.LightningModule):
     def forward(self, x):
         """During training samples are pre encoded, only head applied.
         Cache misses / test time: also run encoder"""
-        return self.head(self.frozen_encoder(x))
+        return self.head(x)
