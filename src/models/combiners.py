@@ -119,7 +119,7 @@ class MLPCombiner(L.LightningModule):
 
     def forward(self, embeddings, log_z=None):
         batched = torch.stack([x.reshape(self.flattened_dim) for x in embeddings])
-        agg = self.model(batched).sum(dim=0)
+        agg = self.model(batched).mean(dim=0)
         agg = self.readout(agg)
 
         if self.cfg.use_prob_encoder:

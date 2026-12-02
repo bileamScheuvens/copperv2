@@ -106,7 +106,7 @@ class CoPPeR(L.LightningModule):
         if self.training:
             drop_mask = (
                 torch.rand(query_classes.shape, device=self.device)
-                > self.cfg.pico_dropout
+                < self.cfg.pico_dropout
             )
             query_classes[drop_mask] = -1
 

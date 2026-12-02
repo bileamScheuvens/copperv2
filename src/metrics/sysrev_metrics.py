@@ -1,16 +1,16 @@
-from src.models.text_embedders import SentenceTransformerModel
 import json
 
 import numpy as np
 import pandas as pd
 
 from src.constants import DATAPATH, QUERY_CLASSES
-from src.data.indexing import build_eval_index, load_eval_index
+from src.data.indexing import build_eval_index
+from src.data.load_data import load_extractions
 
 
 def compute_sysrev_metrics(model):
 
-    build_eval_index(model, "tmp")
+    index = build_eval_index(model, "tmp")
 
     SYSREV_PATH = DATAPATH / "sysrev-seed-collection"
     with (SYSREV_PATH / "overall_collection.jsonl").open(encoding="utf-8") as f:
@@ -19,7 +19,10 @@ def compute_sysrev_metrics(model):
     with (SYSREV_PATH / "pico_search.json").open(encoding="utf-8") as f:
         pico_queries = json.load(f)
 
-    index, _idx2pmid, pmid2content = load_eval_index("tmp")
+    df = load_extractions().select("pmid", "title", "abstract")
+    pmid2content = {}
+    for i, (pmid, title, abstract) in enumerate(df.iter_rows()):
+        pmid2content[pmid] = (i, title, abstract)
 
     def _evaluate_gold(id, included_studies):
         pico = {}

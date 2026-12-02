@@ -34,6 +34,7 @@ def build_eval_index(model, index_name, batch_size=256):
         batch = torch.from_numpy(abstr_embeds.reconstruct_batch(batch_idx))
         index.add(model.embed_doc(batch.to(model.device)))
     faiss.write_index(index, str(_index_path(index_name)))
+    return index
 
 
 def load_eval_index(index_name):
