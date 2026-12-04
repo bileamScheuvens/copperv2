@@ -1,7 +1,7 @@
 # @package _global_
 
 defaults:
-  - override hydra/launcher: submitit_slurm
+  - override /hydra/launcher: submitit_slurm
 
 trainer:
   max_time: "00:23:55:00"
@@ -13,10 +13,9 @@ hydra:
   mode: MULTIRUN
   sweeper:
     params:
-      combiner.query_steering: NONE, LEARNED, RANDOM
-      combiner.use_readout: true, false
+      model.combiner.query_steering: NONE, LEARNED, RANDOM
+      model.combiner.use_readout: true, false
   launcher:
-    name: copper
     partition: a100-galvani
     timeout_min: 1440
     nodes: 1
