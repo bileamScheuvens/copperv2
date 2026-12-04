@@ -111,12 +111,20 @@ class PicoAggType(Enum):
     MLP = "mlp"
 
 
+class SteeringType(Enum):
+    NONE = "none"
+    RANDOM = "random"
+    LEARNED = "learned"
+
+
 @dataclass
 class PicoCombinerConfig:
     intra_agg: PicoAggType
     inter_agg: PicoAggType
     n_heads: int | None = 8
+    use_readout: bool = False
     use_prob_encoder: bool = False
+    query_steering: SteeringType = SteeringType.NONE
 
 
 cs.store(group="model/combiner", name="base_combiner", node=PicoCombinerConfig)

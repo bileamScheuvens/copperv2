@@ -1,5 +1,6 @@
 import lightning as L
 import torch
+from torch import nn
 from transformers import AutoTokenizer
 
 from src.constants import QUERY_CLASSES
@@ -9,7 +10,7 @@ from src.metrics.plots import plot_ecdf, plot_means
 from src.models.combiners import Combiner
 from src.models.encoders import EncoderHead
 from src.models.text_embedders import SentenceTransformerModel
-from src.utils.configs import CoPPeRConfig
+from src.utils.configs import CoPPeRConfig, SteeringType
 
 
 class CoPPeR(L.LightningModule):

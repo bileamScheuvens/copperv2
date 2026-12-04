@@ -4,3 +4,4 @@ defaults:
 inter_agg: MLP
 intra_agg: MLP
 n_heads: 8
+query_steering: NONE

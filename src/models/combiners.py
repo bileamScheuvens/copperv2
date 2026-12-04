@@ -7,7 +7,7 @@ from torch import nn
 from torch.distributions import MultivariateNormal
 from torch.nn.functional import normalize
 
-from src.utils.configs import PicoAggType, PicoCombinerConfig
+from src.utils.configs import PicoAggType, PicoCombinerConfig, SteeringType
 
 
 def AggFactory(
@@ -37,37 +37,56 @@ class Combiner(L.LightningModule):
         self.intra_combiner = AggFactory(cfg.intra_agg, cfg, shared_dim=shared_dim)
         self.inter_combiner = AggFactory(cfg.inter_agg, cfg, shared_dim=shared_dim)
 
-    def forward(self, embeds, labels):
-        if self.cfg.use_prob_encoder:
-            return self.forward_prob(embeds, labels)
-        else:
-            return self.forward_point(embeds, labels)
+        self.steering_vec = torch.nn.Parameter(
+            torch.zeros((len(QUERY_CLASSES), shared_dim))
+        )
+        if cfg.query_steering != SteeringType.NONE:
+            nn.init.orthogonal_(self.steering_vec)
+        if cfg.query_steering == SteeringType.LEARNED:
+            self.steering_vec.requires_grad = True
 
-    def forward_point(self, batched_embeds, batched_labels):
+    def forward(self, embeds, labels):
+        # category specific added vector
+        # gathers last cat for masked elements, but later ignored so doesn't matter
+        steering_overlay = torch.index_select(
+            self.steering_vec, 0, labels.flatten().clamp(min=0)
+        )
+        if self.cfg.use_prob_encoder:
+            return self.forward_prob(embeds, labels, steering_overlay)
+        else:
+            return self.forward_point(embeds, labels, steering_overlay)
+
+    def forward_point(self, batched_embeds, batched_labels, steering_overlay):
         # embeds shape: [n_elements, shared_dim]
+        batched_embeds += steering_overlay.reshape(batched_embeds)
         batched_res = []
         B = batched_embeds.size(0)
         valid = torch.zeros(B, dtype=torch.bool)
         for i, embeds, labels in zip(range(B), batched_embeds, batched_labels):
-            inter_embeds = []
+            intra_embeds = []
             for label in QUERY_CLASSES.values():
                 current_embeds = [e for (e, e_l) in zip(embeds, labels) if e_l == label]
-                inter_embeds.append(self.inter_combiner(torch.stack(current_embeds)))
+                intra_embeds.append(self.inter_combiner(torch.stack(current_embeds)))
             # [shared_dim]
-            if inter_embeds:
+            if intra_embeds:
                 valid[i] = True
-                batched_res.append(self.intra_combiner(torch.stack(inter_embeds)))
+                batched_res.append(self.intra_combiner(torch.stack(intra_embeds)))
         # [B, shared_dim]
         return {"mean": torch.stack(batched_res), "valid": valid}
 
-    def forward_prob(self, batched_embeds, batched_labels):
+    def forward_prob(self, batched_embeds, batched_labels, steering_overlay):
         # embeds shape: [B, max_elements, 2, D]
         # labels shape: [B, max_elements] (-1 if masked)
+        # add overlay to mean
+        batched_embeds[:, :, 0] += steering_overlay.reshape(
+            batched_embeds[:, :, 0].shape
+        )
         batched_means = []
         batched_logvars = []
         batched_logzs = []
         B = batched_embeds.size(0)
         valid = torch.zeros(B, dtype=torch.bool)
+
         for i, embeds, labels in zip(range(B), batched_embeds, batched_labels):
             intra_embeds = []
             log_z = torch.zeros(1).to(self.device)
@@ -120,7 +139,8 @@ class MLPCombiner(L.LightningModule):
     def forward(self, embeddings, log_z=None):
         batched = torch.stack([x.reshape(self.flattened_dim) for x in embeddings])
         agg = self.model(batched).mean(dim=0)
-        agg = self.readout(agg)
+        if self.cfg.use_readout:
+            agg = self.readout(agg)
 
         if self.cfg.use_prob_encoder:
             mean, var = agg.reshape(2, self.shared_dim)

@@ -4,3 +4,5 @@ defaults:
 inter_agg: MLP
 intra_agg: GAUSSIAN
 use_prob_encoder: true
+use_readout: true
+query_steering: NONE
