@@ -4,10 +4,11 @@ defaults:
   - override /hydra/launcher: submitit_slurm
 
 trainer:
-  max_time: "00:23:55:00"
+  max_time: "00:23:45:00"
 
 experiment_name: sweep_flags
-model.pico_dropout: 0.1
+model:
+  pico_dropout: 0.1
 
 hydra:
   mode: MULTIRUN
@@ -28,7 +29,7 @@ hydra:
       - scontrol show job $SLURM_JOB_ID
       - pwd
       - nvidia-smi
-      - cd "$SLURM_SUBMIT_DIR"
+      - cd "${oc.env:PWD}"
       - set -a
       - source .env
       - set +a

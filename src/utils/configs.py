@@ -35,8 +35,6 @@ class SamplerConfig:
 @dataclass
 class HardNegativeConfig(SamplerConfig):
     sampler_type: SamplerType
-    corpus: str
-    extractor_model: str
     n_candidates: int
     n_subcandidates: int
     n_anchors: int
