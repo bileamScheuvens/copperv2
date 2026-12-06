@@ -40,17 +40,15 @@ class Combiner(L.LightningModule):
         self.steering_vec = torch.nn.Parameter(
             torch.zeros((len(QUERY_CLASSES), shared_dim))
         )
+        self.steering_vec.requires_grad = cfg.query_steering == SteeringType.LEARNED
         if cfg.query_steering != SteeringType.NONE:
             nn.init.orthogonal_(self.steering_vec)
-        if cfg.query_steering == SteeringType.LEARNED:
-            self.steering_vec.requires_grad = True
 
     def forward(self, embeds, labels):
         # category specific added vector
         # gathers last cat for masked elements, but later ignored so doesn't matter
-        steering_overlay = torch.index_select(
-            self.steering_vec, 0, labels.flatten().clamp(min=0)
-        )
+        idx = labels.flatten().clamp(min=0).to(self.device)
+        steering_overlay = torch.index_select(self.steering_vec, 0, idx)
         if self.cfg.use_prob_encoder:
             return self.forward_prob(embeds, labels, steering_overlay)
         else:
