@@ -25,11 +25,8 @@ def build_eval_index(model, index_name, batch_size=256):
     n_documents = abstr_embeds.ntotal
 
     index = faiss.IndexFlatIP(model.cfg.shared_dim)
-    for batch_idx in tqdm(
-        np.split(
-            np.arange(n_documents), np.arange(batch_size, n_documents, batch_size)
-        ),
-        desc="building eval index...",
+    for batch_idx in np.split(
+        np.arange(n_documents), np.arange(batch_size, n_documents, batch_size)
     ):
         batch = torch.from_numpy(abstr_embeds.reconstruct_batch(batch_idx))
         index.add(model.embed_doc(batch.to(model.device)))

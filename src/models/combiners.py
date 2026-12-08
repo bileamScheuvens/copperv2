@@ -4,7 +4,6 @@ from typing import Callable, Optional
 import lightning as L
 import torch
 from torch import nn
-from torch.distributions import MultivariateNormal
 from torch.nn.functional import normalize
 
 from src.utils.configs import PicoAggType, PicoCombinerConfig, SteeringType
@@ -216,32 +215,23 @@ class MpcCombiner(L.LightningModule):
 
 
 def product_2_gaussians(mean1, logvar1, mean2, logvar2):
-    if len(mean1.shape) == 1:
-        mean1 = mean1.unsqueeze(0)
-    if len(logvar1.shape) == 1:
-        logvar1 = logvar1.unsqueeze(0)
-    if len(mean2.shape) == 1:
-        mean2 = mean2.unsqueeze(0)
-    if len(logvar2.shape) == 1:
-        logvar2 = logvar2.unsqueeze(0)
-    variance1 = torch.exp(logvar1)
-    variance2 = torch.exp(logvar2)
+    mean1, logvar1, mean2, logvar2 = (
+        x.float() for x in (mean1, logvar1, mean2, logvar2)
+    )
+    mean1, logvar1, mean2, logvar2 = (
+        x.unsqueeze(0) if x.dim() == 1 else x for x in (mean1, logvar1, mean2, logvar2)
+    )
 
-    target_mean = mean2
-    target_variance = variance2
+    precision1 = torch.exp(-logvar1)
+    precision2 = torch.exp(-logvar2)
+    precision = precision1 + precision2
 
-    inv_variance1 = 1 / variance1
-    inv_target_variance = 1 / target_variance
-    C = torch.diag_embed(1 / (inv_variance1 + inv_target_variance))
-    c = torch.matmul(
-        C,
-        torch.matmul(torch.diag_embed(inv_variance1), mean1[:, :, None])
-        + torch.matmul(torch.diag_embed(inv_target_variance), target_mean[:, :, None]),
-    ).squeeze()
-    log_z = MultivariateNormal(
-        target_mean, torch.diag_embed(variance1 + target_variance + 1e-6)
-    ).log_prob(mean1)
-    C = torch.diagonal(C, dim1=-2, dim2=-1)
-    C = torch.log(C)
+    logvar = -torch.log(precision)
+    mean = torch.exp(logvar) * (precision1 * mean1 + precision2 * mean2)
 
-    return c, C, log_z
+    combined_var = torch.exp(logvar1) + torch.exp(logvar2) + 1e-6
+    log_z = -0.5 * (
+        (mean1 - mean2).pow(2) / combined_var + torch.log(2 * torch.pi * combined_var)
+    ).sum(-1)
+
+    return mean.squeeze(0), logvar, log_z

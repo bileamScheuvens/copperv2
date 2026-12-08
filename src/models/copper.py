@@ -1,6 +1,5 @@
 import lightning as L
 import torch
-from torch import nn
 from transformers import AutoTokenizer
 
 from src.constants import QUERY_CLASSES
@@ -10,7 +9,7 @@ from src.metrics.plots import plot_ecdf, plot_means
 from src.models.combiners import Combiner
 from src.models.encoders import EncoderHead
 from src.models.text_embedders import SentenceTransformerModel
-from src.utils.configs import CoPPeRConfig, SteeringType
+from src.utils.configs import CoPPeRConfig
 
 
 class CoPPeR(L.LightningModule):
@@ -160,6 +159,13 @@ class CoPPeR(L.LightningModule):
             metrics[f"{prefix}/mean_paper_var"] = doc_logvars.exp().mean()
             loss += l2_paper
         metrics[f"{prefix}/loss"] = loss
+        if not torch.isfinite(loss):
+            raise FloatingPointError(
+                f"{prefix}: non-finite loss ({loss.detach().cpu().item()!r}). "
+                f"recall={recall.detach().cpu().item()!r}, "
+                f"query_means finite={bool(torch.isfinite(query_means).all())}, "
+                f"doc_means finite={bool(torch.isfinite(doc_means).all())}"
+            )
         return metrics
 
     def training_step(self, batch, batch_idx):  # TODO manage batch routing
@@ -199,8 +205,7 @@ class CoPPeR(L.LightningModule):
 
     def on_validation_end(self):
         fig = plot_means(
-            # TODO ugly but works for now
-            torch.cat(self.umap_buffer["query_means"]).nan_to_num(0),
+            torch.cat(self.umap_buffer["query_means"]),
             torch.cat(self.umap_buffer["doc_means"]),
             paper_titles=self.umap_buffer["titles"],
         )
