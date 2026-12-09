@@ -92,20 +92,17 @@ class LikelihoodRetrievalLoss(L.LightningModule):
     ):
         # force higher precision
         query = query.float()
-        query_logsigma = query_logsigma.float()
-        query_z = query_z.float() if query_z is not None else None
         target = target.float()
 
-        inv_sigmas = torch.exp(-query_logsigma)
+        inv_sigmas = torch.exp(-query_logsigma.float())
 
-        # [B, 1]
-        norm_constant = (-query.shape[-1] / 2) * self.log_2pi - 0.5 * (
-            torch.sum(query_logsigma, dim=-1, keepdim=True)
-        )
-
-        diff = (target.unsqueeze(0) - query.unsqueeze(1)) ** 2
-        log_prob = -0.5 * (diff * inv_sigmas).sum(-1) + norm_constant
-        scores = query_z + log_prob
+        # apparently smart
+        query_term = (inv_sigmas * query.pow(2)).sum(dim=-1, keepdim=True)  # [B, 1]
+        cross_term = (inv_sigmas * query) @ target.T  # [B, B]
+        target_term = inv_sigmas @ target.pow(2).T  # [B, B]
+        scores = -0.5 * (query_term - 2.0 * cross_term + target_term).clamp_min(0.0)
+        if query_z is not None:
+            scores += query_z.float()
 
         labels = torch.arange(0, query.shape[0], device=self.device).long()
         loss = F.cross_entropy(scores / self.temperature, labels, reduction=reduction)
