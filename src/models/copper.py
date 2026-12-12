@@ -119,7 +119,7 @@ class CoPPeR(L.LightningModule):
         preds["doc_means"] = preds["doc_means"][valid_mask]
 
         if self.cfg.doc_encoder.is_prob:
-            preds["doc_logvars"] = preds["doc_means"][valid_mask]
+            preds["doc_logvars"] = preds["doc_logvars"][valid_mask]
 
         if self.cfg.query_encoder.is_prob:
             preds["query_logvars"] = queries_composed["logvar"]
@@ -155,12 +155,12 @@ class CoPPeR(L.LightningModule):
             l2_pico = self.cfg.l2_lambda * ((query_logvars) ** 2).mean()
             metrics[f"{prefix}/l2_pico"] = l2_pico
             metrics[f"{prefix}/mean_pico_var"] = query_logvars.exp().mean()
-            loss += l2_pico
+            loss = loss + l2_pico
         if doc_logvars is not None:
             l2_paper = self.cfg.l2_lambda * ((doc_logvars) ** 2).mean()
             metrics[f"{prefix}/l2_paper"] = l2_paper
             metrics[f"{prefix}/mean_paper_var"] = doc_logvars.exp().mean()
-            loss += l2_paper
+            loss = loss + l2_paper
         metrics[f"{prefix}/loss"] = loss
         if not torch.isfinite(loss):
             raise FloatingPointError(
@@ -211,12 +211,13 @@ class CoPPeR(L.LightningModule):
         return metrics["val/loss"]
 
     def on_validation_end(self):
-        fig = plot_means(
-            torch.cat(self.umap_buffer["query_means"]),
-            torch.cat(self.umap_buffer["doc_means"]),
-            paper_titles=self.umap_buffer["titles"],
-        )
-        self.logger.experiment.log({"mean_umap": fig})  # ty:ignore[unresolved-attribute]
+        if len(self.umap_buffer["query_means"]) > 0:
+            fig = plot_means(
+                torch.cat(self.umap_buffer["query_means"]),
+                torch.cat(self.umap_buffer["doc_means"]),
+                paper_titles=self.umap_buffer["titles"],
+            )
+            self.logger.experiment.log({"mean_umap": fig})  # ty:ignore[unresolved-attribute]
 
         if self.cfg.compute_sysrev:
             MAP, MRR, ranks = compute_sysrev_metrics(self)
