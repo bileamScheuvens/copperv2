@@ -5,6 +5,7 @@ ROOT = Path(__file__).parent.parent
 CACHEPATH = ROOT / ".cache"
 INDEXPATH = ROOT / ".index"
 SHARDPATH = INDEXPATH / "shards"
+OPTUNAPATH = ROOT / ".optuna"
 EVALPATH = ROOT / "eval"
 CONFIGPATH = ROOT / "conf"
 EXPORTPATH = ROOT / "exports"

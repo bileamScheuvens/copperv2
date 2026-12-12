@@ -1,9 +1,13 @@
+from src.optuna_study.optuna_callback import OptunaCallback
+from src.metrics.plots import plot_ecdf
+from src.metrics.sysrev_metrics import compute_sysrev_metrics
 import os
 
 import lightning as L
 from lightning.pytorch.callbacks import (
     ModelCheckpoint,
     TQDMProgressBar,
+    EarlyStopping,
 )
 from lightning.pytorch.loggers import WandbLogger
 
@@ -11,24 +15,35 @@ import wandb
 from src.constants import ROOT
 from src.data.pubmeddata import PubMedDatamodule
 from src.models.copper import CoPPeR
-from src.utils.configs import ExperimentConfig, as_dict, get_wandb_names
+from src.utils.configs import ExperimentConfig, as_dict
 
 
-def train_copper(cfg: ExperimentConfig):
+def train_copper(cfg: ExperimentConfig, trial_info=None):
     # prepare dirs
     EXPERIMENT_DIR = ROOT / "experiments" / cfg.experiment_name
     os.makedirs(EXPERIMENT_DIR, exist_ok=True)
 
     # start trainer
-    experiment_name, group_name = get_wandb_names(cfg)
     run = wandb.init(
-        name=experiment_name,
-        group=group_name,
+        name=cfg.experiment_name,
+        group=cfg.group_name,
         config=as_dict(cfg),
         project=cfg.logger.project,
         mode=cfg.logger.mode,  # ty:ignore[invalid-argument-type]
         resume="allow",
     )
+    callbacks = [
+        ModelCheckpoint(
+            dirpath=EXPERIMENT_DIR / "checkpoints",
+            every_n_train_steps=250,
+            save_on_exception=True,
+        ),
+        EarlyStopping("val/loss", patience=6, min_delta=0.05),
+        TQDMProgressBar(),
+    ]
+    if trial_info:
+        callbacks.append(OptunaCallback(**trial_info))
+
 
     model = CoPPeR(cfg.model)
     datamodule = PubMedDatamodule(cfg.data)
@@ -36,19 +51,17 @@ def train_copper(cfg: ExperimentConfig):
         **as_dict(cfg.trainer),
         logger=WandbLogger(save_dir=EXPERIMENT_DIR, experiment=run),
         default_root_dir=EXPERIMENT_DIR,
-        callbacks=[
-            ModelCheckpoint(
-                dirpath=EXPERIMENT_DIR / "checkpoints",
-                every_n_train_steps=250,
-                save_on_exception=True,
-            ),
-            # EarlyStopping("val/loss", patience=patience),
-            TQDMProgressBar(),
-        ],
+        callbacks=callbacks,  # ty: ignore[invalid-argument-type]
     )
 
     # train
     trainer.fit(model, datamodule, ckpt_path=cfg.model.ckpt_path, weights_only=False)
+
+    # compute final metrics
+    MAP, MRR, ranks = compute_sysrev_metrics(model)
+    model.logger.experiment.log({"ecdf": plot_ecdf(ranks)})  # ty: ignore[unresolved-attribute]
+    model.logger.experiment.log({"MAP": MAP, "MRR": MRR})  # ty: ignore[unresolved-attribute]
+
     # cleanup (necessary for multirun)
     wandb.finish()
     del model

@@ -184,7 +184,9 @@ class MpcCombiner(L.LightningModule):
         super().__init__()
         self.cfg = cfg
 
-    def forward(self, embeddings, log_z=torch.zeros(1)):
+    def forward(self, embeddings, log_z=None):
+        if log_z is None:
+            log_z = torch.zeros(1, device=self.device)
         if len(embeddings) == 1:
             combined = {
                 "mean": embeddings[0][0],

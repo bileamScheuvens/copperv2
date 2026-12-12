@@ -1,0 +1,55 @@
+n_trials: 50
+max_concurrent: 4
+target_metric: val/loss
+poll_timeout: 60
+study_args:
+  study_name: optuna_sweep
+  direction: minimize
+  load_if_exists: true
+
+overrides:
+  - trainer.max_epochs=4
+  - model.compute_sysrev=false
+  - data.batch_size=1024
+  - logger.project=optuna
+
+sampler:
+  {
+    _target_: optuna.samplers.TPESampler,
+    n_startup_trials: 5,
+    multivariate: true,
+    seed: 161,
+  }
+
+pruner: { _target_: optuna.pruners.HyperbandPruner }
+
+search_space:
+  model/combiner:
+    { type: categorical, choices: [gaussian, mlp_gauss, mlpr_gauss] }
+  model/text_encoder: { type: categorical, choices: [BGE, E5] }
+  model.lr: { type: float, low: 1.0e-4, high: 5.0e-2, log: true }
+  model.temperature: { type: float, low: 0.1, high: 5, log: true }
+  model.shared_dim: { type: int, low: 64, high: 1024, log: true }
+  model.pico_dropout: { type: categorical, choices: [0.0, 0.1, 0.2, 0.3, 0.4] }
+  model.combiner.query_steering:
+    { type: categorical, choices: [NONE, RANDOM, LEARNED] }
+  model.doc_encoder.hidden_dim: { type: int, low: 64, high: 1024, log: true }
+  model.query_encoder.hidden_dim: { type: int, low: 64, high: 1024, log: true }
+
+slurm:
+  slurm_partition: a100-galvani
+  timeout_min: 2880
+  nodes: 1
+  tasks_per_node: 1
+  cpus_per_task: 16
+  mem_gb: 50
+  slurm_gres: gpu:1
+  slurm_setup:
+    - scontrol show job $SLURM_JOB_ID
+    - pwd
+    - nvidia-smi
+    - cd "${oc.env:PWD}"
+    - set -a
+    - source .env
+    - set +a
+    - source .venv/bin/activate

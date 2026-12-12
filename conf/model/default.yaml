@@ -1,6 +1,6 @@
 defaults:
   - base_model
-  - text_encoder: bge
+  - text_encoder: BGE
   - query_encoder: default
   - doc_encoder: default
   - combiner: mlp_gauss

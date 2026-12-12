@@ -60,6 +60,7 @@ cs.store(group="data", name="base_data", node=PubMedDataConfig)
 
 @dataclass
 class TrainerConfig:
+    max_epochs: int = 100
     precision: str | None = None
     val_check_interval: int | None = None
     log_every_n_steps: int | None = None
@@ -130,7 +131,7 @@ cs.store(group="model/combiner", name="base_combiner", node=PicoCombinerConfig)
 
 @dataclass
 class CoPPeRConfig:
-    temperature: int
+    temperature: float
     text_encoder: TextEncoderConfig
     query_encoder: EncoderHeadConfig
     doc_encoder: EncoderHeadConfig
@@ -139,6 +140,7 @@ class CoPPeRConfig:
     lr: float
     l2_lambda: float
     pico_dropout: float = 0.2
+    compute_sysrev: bool = True
     ckpt_path: str | None = None
 
 
@@ -173,6 +175,7 @@ cs.store(name="base_eval", node=EvalConfig)
 @dataclass
 class ExperimentConfig:
     experiment_name: str
+    group_name: str
     model: CoPPeRConfig
     data: PubMedDataConfig
     trainer: TrainerConfig
@@ -186,11 +189,12 @@ def as_dict(conf):
     return OmegaConf.to_container(conf, resolve=True)
 
 
-def get_wandb_names(cfg):
+def set_wandb_names(cfg):
     hc = HydraConfig.get()
     if hc.sweeper.params is None:
-        return cfg.experiment_name, None
+        return
     swept_params = hc.sweeper.params.keys()
     group_name = "sweep_" + "_".join([x.split(".")[-1] for x in swept_params])
     experiment_name = f"{group_name}-{'_'.join([str(OmegaConf.select(cfg, x)) for x in swept_params])}"
-    return experiment_name, group_name
+    cfg.experiment_name = experiment_name
+    cfg.group_name = group_name

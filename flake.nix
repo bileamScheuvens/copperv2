@@ -54,6 +54,7 @@
               joblib
               kaleido
               lightning
+              submitit
               matplotlib
               # networkx
               # gradio
@@ -75,6 +76,7 @@
               torchvision
               umap-learn
               wandb
+              optuna
 
               # (buildPythonPackage rec {
               #   pname = "pytrec-eval";

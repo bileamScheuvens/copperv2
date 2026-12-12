@@ -118,6 +118,9 @@ class CoPPeR(L.LightningModule):
         valid_mask = queries_composed["valid"]
         preds["doc_means"] = preds["doc_means"][valid_mask]
 
+        if self.cfg.doc_encoder.is_prob:
+            preds["doc_logvars"] = preds["doc_means"][valid_mask]
+
         if self.cfg.query_encoder.is_prob:
             preds["query_logvars"] = queries_composed["logvar"]
             preds["query_zs"] = queries_composed["log_z"]
@@ -197,9 +200,13 @@ class CoPPeR(L.LightningModule):
         metrics["val/mean_sim_correct"] = mean_sim_correct
         metrics["val/mean_sim_incorrect"] = mean_sim_incorrect
         self.log_dict(metrics, batch_size=len(pmids))
-        if self.val_batch_count < 3:
-            self.umap_buffer["query_means"].append(preds["query_means"])
-            self.umap_buffer["doc_means"].append(preds["doc_means"])
+        if self.val_batch_count < 2:  # with large batches becomes cluttered
+            self.umap_buffer["query_means"].append(
+                preds["query_means"].detach().float().cpu()
+            )
+            self.umap_buffer["doc_means"].append(
+                preds["doc_means"].detach().float().cpu()
+            )
             self.umap_buffer["titles"].extend(pmids)
         return metrics["val/loss"]
 
@@ -211,6 +218,7 @@ class CoPPeR(L.LightningModule):
         )
         self.logger.experiment.log({"mean_umap": fig})  # ty:ignore[unresolved-attribute]
 
-        MAP, MRR, ranks = compute_sysrev_metrics(self)
-        self.logger.experiment.log({"ecdf": plot_ecdf(ranks)})  # ty: ignore[unresolved-attribute]
-        self.logger.experiment.log({"MAP": MAP, "MRR": MRR})  # ty: ignore[unresolved-attribute]
+        if self.cfg.compute_sysrev:
+            MAP, MRR, ranks = compute_sysrev_metrics(self)
+            self.logger.experiment.log({"ecdf": plot_ecdf(ranks)})  # ty: ignore[unresolved-attribute]
+            self.logger.experiment.log({"MAP": MAP, "MRR": MRR})  # ty: ignore[unresolved-attribute]

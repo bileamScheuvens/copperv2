@@ -1,4 +1,5 @@
 experiment_name: test
+group_name: null
 
 defaults:
   - model: default
