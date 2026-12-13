@@ -18,7 +18,7 @@ from src.models.copper import CoPPeR
 from src.utils.configs import ExperimentConfig, as_dict
 
 
-def train_copper(cfg: ExperimentConfig, trial_info=None):
+def train_copper(cfg: ExperimentConfig, trial=None):
     # prepare dirs
     EXPERIMENT_DIR = ROOT / "experiments" / cfg.experiment_name
     os.makedirs(EXPERIMENT_DIR, exist_ok=True)
@@ -32,18 +32,23 @@ def train_copper(cfg: ExperimentConfig, trial_info=None):
         mode=cfg.logger.mode,  # ty:ignore[invalid-argument-type]
         resume="allow",
     )
+
+    checkpoint = ModelCheckpoint(
+        monitor=cfg.monitor,
+        mode="min",
+        dirpath=EXPERIMENT_DIR / "checkpoints",
+        save_top_k=1,
+        save_on_exception=True,
+    )
+
     callbacks = [
-        ModelCheckpoint(
-            dirpath=EXPERIMENT_DIR / "checkpoints",
-            every_n_train_steps=250,
-            save_on_exception=True,
-        ),
-        EarlyStopping("val/loss", patience=6, min_delta=0.05),
+        checkpoint,
+        EarlyStopping(cfg.monitor, patience=6, min_delta=0.05),
         TQDMProgressBar(),
     ]
-    if trial_info:
-        callbacks.append(OptunaCallback(**trial_info))
-
+    if trial is not None:
+        optuna_callback = OptunaCallback(trial, cfg.monitor)
+        callbacks.append(optuna_callback)
 
     model = CoPPeR(cfg.model)
     datamodule = PubMedDatamodule(cfg.data)
@@ -56,6 +61,9 @@ def train_copper(cfg: ExperimentConfig, trial_info=None):
 
     # train
     trainer.fit(model, datamodule, ckpt_path=cfg.model.ckpt_path, weights_only=False)
+
+    if trial is not None:
+        optuna_callback.finish(checkpoint.best_model_score)
 
     # compute final metrics
     MAP, MRR, ranks = compute_sysrev_metrics(model)

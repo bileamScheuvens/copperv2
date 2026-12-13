@@ -1,4 +1,4 @@
-n_trials: 50
+n_trials: 100
 max_concurrent: 4
 target_metric: val/loss
 poll_timeout: 60

@@ -28,13 +28,9 @@ def launch_trial(cfg, study):
     trial_name = f"{study.study_name}-{trial.number}"
     trial_cfg["experiment_name"] = trial_name
     trial_cfg["group_name"] = study.study_name
-    trial_info = {
-        "study_name": study.study_name,
-        "trial_id": trial.number,
-        "target_metric": cfg.target_metric,
-    }
+
     executor = submitit.AutoExecutor(folder=OPTUNAPATH / "logs" / "%j")
     executor.update_parameters(name=trial_name, **cfg.slurm)
-    job_id = executor.submit(train_copper, trial_cfg, trial_info=trial_info).job_id
+    job_id = executor.submit(train_copper, trial_cfg, trial).job_id
     print(f"submitted {trial_name}, jobid {job_id} at {datetime.now()}")
     return job_id

@@ -175,6 +175,7 @@ cs.store(name="base_eval", node=EvalConfig)
 @dataclass
 class ExperimentConfig:
     experiment_name: str
+    monitor: str
     group_name: str
     model: CoPPeRConfig
     data: PubMedDataConfig
