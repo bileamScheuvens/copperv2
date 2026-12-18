@@ -1,0 +1,49 @@
+# @package _global_
+
+defaults:
+  - /optuna/search_space: default
+  - /optuna/enqueued: default
+  - _self_
+
+n_trials: 50
+max_concurrent: 4
+target_metric: val/loss
+poll_timeout: 60
+study_args:
+  study_name: optuna_sweep
+  direction: minimize
+  load_if_exists: true
+
+overrides:
+  - trainer.max_epochs=12
+  - model.compute_sysrev=false
+  - data.batch_size=1024
+  - logger.project=optuna
+
+sampler:
+  {
+    _target_: optuna.samplers.TPESampler,
+    n_startup_trials: 5,
+    multivariate: true,
+    seed: 161,
+  }
+
+pruner: { _target_: optuna.pruners.HyperbandPruner }
+
+slurm:
+  slurm_partition: a100-galvani
+  timeout_min: 3500
+  nodes: 1
+  tasks_per_node: 1
+  cpus_per_task: 16
+  mem_gb: 50
+  slurm_gres: gpu:1
+  slurm_setup:
+    - scontrol show job $SLURM_JOB_ID
+    - pwd
+    - nvidia-smi
+    - cd "${oc.env:PWD}"
+    - set -a
+    - source .env
+    - set +a
+    - source .venv/bin/activate

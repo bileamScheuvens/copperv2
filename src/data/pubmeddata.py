@@ -61,7 +61,7 @@ class PubMedDatamodule(L.LightningDataModule):
     def val_dataloader(self):
         return DataLoader(
             self.val_data,
-            batch_size=self.batch_size,
+            batch_size=512,  # fixed to be comparable across batchsizes
             collate_fn=self.collate,
             num_workers=self.cfg.num_workers,
         )

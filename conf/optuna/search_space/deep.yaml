@@ -1,0 +1,16 @@
+defaults:
+  - default
+  - _self_
+
+data: { type: categorical, choices: [default, batch_256, batch_1024] }
+model/combiner:
+  { type: categorical, choices: [gaussian, mlp_gauss, mlpr_gauss] }
+model/text_encoder: { type: categorical, choices: [BGE, E5] }
+model.lr: { type: float, low: 1.0e-4, high: 1.0e-2, log: true }
+model.temperature: { type: float, low: 0.1, high: 5, log: true }
+model.shared_dim: { type: int, low: 128, high: 1024, log: true }
+model.pico_dropout: { type: categorical, choices: [0.0, 0.1, 0.2, 0.3, 0.4] }
+model.combiner.query_steering:
+  { type: categorical, choices: [NONE, RANDOM, LEARNED] }
+model.doc_encoder.hidden_dim: { type: int, low: 128, high: 1024, log: true }
+model.query_encoder.hidden_dim: { type: int, low: 128, high: 1024, log: true }

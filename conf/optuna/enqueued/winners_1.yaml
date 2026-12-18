@@ -1,0 +1,53 @@
+# @package enqueued
+defaults:
+  - default
+  - _self_
+
+trials:
+  # Trial 0 — best four-epoch validation loss
+  - model/combiner: gaussian
+    model/text_encoder: E5
+    model.lr: 0.004603517565835262
+    model.temperature: 3.7119866764308465
+    model.shared_dim: 887
+    model.pico_dropout: 0.4
+    model.combiner.query_steering: LEARNED
+    model.doc_encoder.hidden_dim: 216
+    model.query_encoder.hidden_dim: 552
+    data: batch_1024
+
+  # Trial 11 — best four-epoch validation recall
+  - model/combiner: gaussian
+    model/text_encoder: E5
+    model.lr: 0.0004199713336822496
+    model.temperature: 0.5239971352017174
+    model.shared_dim: 837
+    model.pico_dropout: 0.4
+    model.combiner.query_steering: LEARNED
+    model.doc_encoder.hidden_dim: 479
+    model.query_encoder.hidden_dim: 343
+    data: batch_1024
+
+  # Trial 33 — promising first-validation result; stopped early
+  - model/combiner: gaussian
+    model/text_encoder: E5
+    model.lr: 0.0008477582078854906
+    model.temperature: 0.9723275340192996
+    model.shared_dim: 535
+    model.pico_dropout: 0.4
+    model.combiner.query_steering: LEARNED
+    model.doc_encoder.hidden_dim: 120
+    model.query_encoder.hidden_dim: 325
+    data: batch_1024
+
+  # Trial 23 — promising first-validation result; stopped early
+  - model/combiner: gaussian
+    model/text_encoder: E5
+    model.lr: 0.0002546580636226632
+    model.temperature: 1.2828392118809908
+    model.shared_dim: 522
+    model.pico_dropout: 0.4
+    model.combiner.query_steering: LEARNED
+    model.doc_encoder.hidden_dim: 322
+    model.query_encoder.hidden_dim: 417
+    data: batch_1024

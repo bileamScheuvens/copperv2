@@ -1,3 +1,4 @@
+from omegaconf import OmegaConf
 import subprocess
 import time
 
@@ -24,18 +25,21 @@ def keepalive(job_ids):
     return set()
 
 
-@hydra.main(version_base=None, config_path=str(CONFIGPATH), config_name="optuna")
+@hydra.main(version_base=None, config_path=str(CONFIGPATH), config_name="optuna/optuna")
 def run_study(cfg):
     study = optuna.create_study(
-        storage=get_storage(),
+        storage=get_storage(cfg.study_args.study_name),
         **cfg.study_args,
         sampler=instantiate(cfg.sampler),
         pruner=instantiate(cfg.pruner),
     )
+    for trial_cfg in cfg.enqueued.trials:
+        study.enqueue_trial(OmegaConf.to_container(trial_cfg), skip_if_exists=True)  # ty: ignore[invalid-argument-type]
     active_jobs = set()
     while len(study.trials) < cfg.n_trials:
         active_jobs = keepalive(active_jobs)
         if len(active_jobs) < cfg.max_concurrent:
+            # enqueued first
             active_jobs.add(launch_trial(cfg, study))
         time.sleep(cfg.poll_timeout)
 

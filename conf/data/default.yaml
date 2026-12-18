@@ -3,7 +3,7 @@ defaults:
   - sampler: hardnegative
   - _self_
 
-batch_size: 1024
+batch_size: 512
 text_embedder: BGE
 train_ratio: 0.9
 seed: 161

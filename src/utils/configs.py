@@ -62,7 +62,7 @@ cs.store(group="data", name="base_data", node=PubMedDataConfig)
 class TrainerConfig:
     max_epochs: int = 100
     precision: str | None = None
-    val_check_interval: int | None = None
+    val_check_interval: int | float | None = None
     log_every_n_steps: int | None = None
     limit_train_batches: int | None = None
     limit_val_batches: int | None = None

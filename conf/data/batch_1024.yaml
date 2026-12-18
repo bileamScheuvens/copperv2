@@ -1,0 +1,6 @@
+defaults:
+  - default
+  - _self_
+
+batch_size: 1024
+sampler.n_anchors: 64
